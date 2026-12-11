@@ -168,8 +168,8 @@ public readonly record struct ProcessedPacket
 
 /// <summary>Result of a Kalman update and forecast for one packet.</summary>
 /// <param name="Source">The packet that triggered the update.</param>
-/// <param name="Measurement">Measured [lat, lon, alt] fed to the filter.</param>
-/// <param name="PredictedTrajectory">Forecast positions, <c>StepsToPredict</c> steps of <c>DeltaT</c> ahead.</param>
+/// <param name="Measurement">Measured ECEF [X, Y, Z] metres fed to the filter.</param>
+/// <param name="PredictedTrajectory">Forecast ECEF positions, <c>StepsToPredict</c> steps of <c>DeltaT</c> ahead.</param>
 public sealed record TrajectoryForecast(
     ProcessedPacket Source,
     Vector<double> Measurement,
@@ -397,12 +397,49 @@ public sealed class CanSatGroundStation(
     private readonly CancellationTokenSource _cts = new();
     private Task? _processing;
     private int _disposed;
+    private GeodeticPosition? _location;
+    private EcefPosition? _locationEcef;
 
     public TelemetryEngine Engine => engine;
     public double DeltaT => deltaT;
     public int StepsToPredict => stepsToPredict;
     public ProcessedPacket? LastPacket { get; private set; }
     public TrajectoryForecast? LastForecast { get; private set; }
+
+    /// <summary>Last CanSat GPS position in ECEF, if the packet had a GPS fix.</summary>
+    public EcefPosition? LastCanSatEcef { get; private set; }
+
+    /// <summary>
+    /// Last CanSat position relative to the ground station in local ENU metres
+    /// (requires <see cref="SetLocation"/> and a GPS fix).
+    /// </summary>
+    public EnuPosition? LastRelativeEnu { get; private set; }
+
+    /// <summary>Last computed antenna azimuth in degrees (0° = North, clockwise), if available.</summary>
+    public double? LastAzimuthDeg { get; private set; }
+
+    /// <summary>Last computed antenna elevation in degrees (0° = horizon, +90° = zenith), if available.</summary>
+    public double? LastElevationDeg { get; private set; }
+
+    /// <summary>Ground-station geodetic location, if set. Kalman measurements use ECEF independently of this.</summary>
+    public GeodeticPosition? Location => _location;
+
+    /// <summary>Ground-station ECEF location corresponding to <see cref="Location"/>.</summary>
+    public EcefPosition? LocationEcef => _locationEcef;
+
+    /// <summary>
+    /// Sets the ground-station location in geodetic coordinates (degrees, metres).
+    /// Stored as both geodetic and ECEF. Does not reset the Kalman filter.
+    /// </summary>
+    public void SetLocation(double latitudeDeg, double longitudeDeg, double altitudeM)
+        => SetLocation(new GeodeticPosition(latitudeDeg, longitudeDeg, altitudeM));
+
+    /// <inheritdoc cref="SetLocation(double, double, double)"/>
+    public void SetLocation(GeodeticPosition geodetic)
+    {
+        _location = geodetic;
+        _locationEcef = Geodetic.ToEcef(geodetic);
+    }
 
     /// <summary>Raised for every successfully parsed packet (on a thread-pool thread).</summary>
     public event Action<ProcessedPacket>? PacketReceived;
@@ -440,6 +477,10 @@ public sealed class CanSatGroundStation(
         _lastKalmanTime = null;
         LastPacket = null;
         LastForecast = null;
+        LastCanSatEcef = null;
+        LastRelativeEnu = null;
+        LastAzimuthDeg = null;
+        LastElevationDeg = null;
 
         var count = 0;
         int? lastMissionTime = null;
@@ -495,12 +536,32 @@ public sealed class CanSatGroundStation(
 
         LastPacket = telemetry;
         _log.Log(LogLevel.Debug, $"Received telemetry packet:{Environment.NewLine}{telemetry}");
+
+        if (telemetry.GPSFix != 0)
+        {
+            var satEcef = Geodetic.ToEcef(telemetry.Latitude, telemetry.Longitude, telemetry.GPSAltitude);
+            LastCanSatEcef = satEcef;
+            if (_location is { } origin && _locationEcef is { } stationEcef)
+            {
+                LastRelativeEnu = Geodetic.EcefDeltaToEnu(satEcef - stationEcef, origin);
+                var (az, el) = AntennaFollower.ComputeAnglesDeg(LastRelativeEnu.Value);
+                LastAzimuthDeg = az;
+                LastElevationDeg = el;
+            }
+        }
+        else
+        {
+            LastAzimuthDeg = null;
+            LastElevationDeg = null;
+        }
+
         PacketReceived?.Invoke(telemetry);
 
         // Without a fix the GPS position is meaningless; don't feed it to the filter.
         if (telemetry.GPSFix == 0) return;
 
-        var measurement = V.Dense([telemetry.Latitude, telemetry.Longitude, telemetry.GPSAltitude]);
+        var ecef = LastCanSatEcef!.Value;
+        var measurement = V.Dense([ecef.X, ecef.Y, ecef.Z]);
         if (_kalman is null)
         {
             _kalman = new Kalman3D(measStd, accelStd, measurement);

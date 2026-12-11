@@ -95,7 +95,8 @@ public partial class TelemetryChartsView : UserControl
             new SeriesDef(h => h.MagZ, "Z", P.Data),
             new SeriesDef(h => h.MagX, "X", P.Text, 1.2f),
             new SeriesDef(h => h.MagY, "Y", P.Muted, 1.2f)), MagneticFieldPlot, vm.MagneticFieldGraph);
-        Add(Single(AzimuthPlot, "°", h => h.Theta), AzimuthPlot, vm.AzimuthGraph);
+        Add(Single(AzimuthPlot, "°", h => h.AzimuthDeg), AzimuthPlot, vm.AzimuthGraph);
+        Add(Single(ElevationPlot, "°", h => h.ElevationDeg), ElevationPlot, vm.ElevationGraph);
         Add(Single(RssiPlot, "dBm", h => h.Rssi), RssiPlot, vm.RssiGraph);
         Add(Single(SnrPlot, "dB", h => h.Snr), SnrPlot, vm.SnrGraph);
 

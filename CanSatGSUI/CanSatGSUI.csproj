@@ -21,6 +21,7 @@
             <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
         </PackageReference>
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+        <PackageReference Include="CoordinateSharp" Version="3.5.1.1" />
         <PackageReference Include="ScottPlot.Avalonia" Version="5.1.59" />
     </ItemGroup>
 

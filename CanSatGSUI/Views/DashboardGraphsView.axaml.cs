@@ -81,7 +81,8 @@ public partial class DashboardGraphsView : UserControl
             new SeriesDef(h => h.MagZ, "Z", P.Data),
             new SeriesDef(h => h.MagX, "X", P.Text, 1.1f),
             new SeriesDef(h => h.MagY, "Y", P.Muted, 1.1f)), vm.MagneticFieldGraph);
-        Add(Mini(MiniAzimuthPlot, new SeriesDef(h => h.Theta, null, P.Data)), vm.AzimuthGraph);
+        Add(Mini(MiniAzimuthPlot, new SeriesDef(h => h.AzimuthDeg, null, P.Data)), vm.AzimuthGraph);
+        Add(Mini(MiniElevationPlot, new SeriesDef(h => h.ElevationDeg, null, P.Data)), vm.ElevationGraph);
         Add(Mini(MiniRssiPlot, new SeriesDef(h => h.Rssi, null, P.Data)), vm.RssiGraph);
         Add(Mini(MiniSnrPlot, new SeriesDef(h => h.Snr, null, P.Data)), vm.SnrGraph);
 

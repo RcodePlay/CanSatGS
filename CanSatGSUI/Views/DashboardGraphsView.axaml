@@ -10,7 +10,7 @@
              x:DataType="vm:MainViewModel">
 
     <!-- Dashboard, Graphs view: every value as a small live graph (last 60 s) with its current number. -->
-    <UniformGrid Columns="4" Rows="3">
+    <UniformGrid Columns="4" Rows="4">
             <Border Classes="panel paper mini">
                 <StackPanel>
                     <TextBlock Classes="title" FontSize="16" Text="Position &amp; Navigation" Margin="0,0,0,4" />
@@ -161,14 +161,27 @@
             <Border Classes="panel mini" Classes.alert="{Binding AzimuthGraph.IsAlert}">
                 <Grid RowDefinitions="Auto, Auto, Auto, *">
                     <Grid ColumnDefinitions="*, Auto">
-                        <TextBlock Classes="mininame" Text="Azimuth (Theta)" />
+                        <TextBlock Classes="mininame" Text="Antenna Azimuth" />
                         <views:PinButton Grid.Column="1" DataContext="{Binding AzimuthGraph}" Margin="0,-6,-8,0" />
                     </Grid>
                     <StackPanel Grid.Row="1" Classes="readout" HorizontalAlignment="Left">
-                        <TextBlock Classes="minifig" Text="{Binding Theta, StringFormat='{}{0:F2}'}" />
+                        <TextBlock Classes="minifig" Text="{Binding AzimuthDeg, StringFormat='{}{0:F2}'}" />
                         <TextBlock Classes="u" Text="°" />
                     </StackPanel>
                     <scottplot:AvaPlot Grid.Row="3" x:Name="MiniAzimuthPlot" IsHitTestVisible="False" Margin="0,6,0,0" MinHeight="60" />
+                </Grid>
+            </Border>
+            <Border Classes="panel mini" Classes.alert="{Binding ElevationGraph.IsAlert}">
+                <Grid RowDefinitions="Auto, Auto, Auto, *">
+                    <Grid ColumnDefinitions="*, Auto">
+                        <TextBlock Classes="mininame" Text="Antenna Elevation" />
+                        <views:PinButton Grid.Column="1" DataContext="{Binding ElevationGraph}" Margin="0,-6,-8,0" />
+                    </Grid>
+                    <StackPanel Grid.Row="1" Classes="readout" HorizontalAlignment="Left">
+                        <TextBlock Classes="minifig" Text="{Binding ElevationDeg, StringFormat='{}{0:F2}'}" />
+                        <TextBlock Classes="u" Text="°" />
+                    </StackPanel>
+                    <scottplot:AvaPlot Grid.Row="3" x:Name="MiniElevationPlot" IsHitTestVisible="False" Margin="0,6,0,0" MinHeight="60" />
                 </Grid>
             </Border>
             <Border Classes="panel mini" Classes.alert="{Binding RssiGraph.IsAlert}">

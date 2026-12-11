@@ -163,17 +163,33 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Classes="panel chart" IsVisible="{Binding AzimuthGraph.IsShownInGraphsTab}">
+                    <Border Classes="panel chart" IsVisible="{Binding AzimuthGraph.IsShownInGraphsTab}"
+                            Classes.alert="{Binding AzimuthGraph.IsAlert}">
                         <StackPanel>
                             <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,6">
-                                <TextBlock Classes="title" Text="Azimuth (Theta)" />
+                                <TextBlock Classes="title" Text="Antenna Azimuth" />
                                 <StackPanel Grid.Column="1" Classes="readout">
-                                    <TextBlock Classes="figure" Text="{Binding Theta, StringFormat='{}{0:F2}'}" />
+                                    <TextBlock Classes="figure" Text="{Binding AzimuthDeg, StringFormat='{}{0:F2}'}" />
                                     <TextBlock Classes="u" Text="°" />
                                 </StackPanel>
                                 <views:PinButton Grid.Column="2" DataContext="{Binding AzimuthGraph}" />
                             </Grid>
                             <scottplot:AvaPlot x:Name="AzimuthPlot" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="panel chart" IsVisible="{Binding ElevationGraph.IsShownInGraphsTab}"
+                            Classes.alert="{Binding ElevationGraph.IsAlert}">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*, Auto, Auto" Margin="0,0,0,6">
+                                <TextBlock Classes="title" Text="Antenna Elevation" />
+                                <StackPanel Grid.Column="1" Classes="readout">
+                                    <TextBlock Classes="figure" Text="{Binding ElevationDeg, StringFormat='{}{0:F2}'}" />
+                                    <TextBlock Classes="u" Text="°" />
+                                </StackPanel>
+                                <views:PinButton Grid.Column="2" DataContext="{Binding ElevationGraph}" />
+                            </Grid>
+                            <scottplot:AvaPlot x:Name="ElevationPlot" />
                         </StackPanel>
                     </Border>
 

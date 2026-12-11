@@ -14,6 +14,12 @@ public class TelemetryTests
 {
     private static readonly VectorBuilder<double> V = Vector<double>.Build;
 
+    private static Vector<double> ToEcefVector(double lat, double lon, double alt)
+    {
+        var e = Geodetic.ToEcef(lat, lon, alt);
+        return V.Dense([e.X, e.Y, e.Z]);
+    }
+
     [Fact]
     public void ProcessedPacket_TryParse_ValidPacketWithFix_Succeeds()
     {
@@ -122,10 +128,13 @@ public class TelemetryTests
         Assert.NotNull(forecast);
         var traj = forecast.PredictedTrajectory;
         Assert.Equal(5, traj.Count);
-        Assert.True(traj[0][0] > forecast.Measurement[0],
-            $"first forecast {traj[0][0]} should be ahead of GPS {forecast.Measurement[0]}");
-        Assert.True(traj[^1][0] > traj[0][0],
-            $"horizon should keep moving: last {traj[^1][0]} vs first {traj[0][0]}");
+        var measGeo = Geodetic.FromEcef(forecast.Measurement[0], forecast.Measurement[1], forecast.Measurement[2]);
+        var firstGeo = Geodetic.FromEcef(traj[0][0], traj[0][1], traj[0][2]);
+        var lastGeo = Geodetic.FromEcef(traj[^1][0], traj[^1][1], traj[^1][2]);
+        Assert.True(firstGeo.LatitudeDeg > measGeo.LatitudeDeg,
+            $"first forecast lat {firstGeo.LatitudeDeg} should be ahead of GPS {measGeo.LatitudeDeg}");
+        Assert.True(lastGeo.LatitudeDeg > firstGeo.LatitudeDeg,
+            $"horizon should keep moving: last {lastGeo.LatitudeDeg} vs first {firstGeo.LatitudeDeg}");
 
         station.Dispose();
         File.Delete(csv);
@@ -258,11 +267,11 @@ public class TelemetryTests
         var raw = "20,123500,1,10,48.2090,16.3750,260.0,258.5,1011.8,23.1,44.2,0.10,0.02,9.80,1.0,-0.5,0.25,12.0,-13.0,14.0,125.5,-65,12";
         Assert.True(ProcessedPacket.TryParse(raw, out var packet));
 
-        var measurement = V.Dense([48.2090, 16.3750, 260.0]);
+        var measurement = ToEcefVector(48.2090, 16.3750, 260.0);
         var predicted = new[]
         {
-            V.Dense([48.2091, 16.3751, 261.0]),
-            V.Dense([48.2092, 16.3752, 262.0])
+            ToEcefVector(48.2091, 16.3751, 261.0),
+            ToEcefVector(48.2092, 16.3752, 262.0)
         };
 
         var forecast = new TrajectoryForecast(packet, measurement, predicted);
@@ -504,5 +513,157 @@ public class TelemetryTests
         Assert.True(history.Generation > 0);
         Assert.Equal(24, history.Time[^1]);            // newest point kept
         Assert.Equal(history.Time[0], history.Temperature[0]); // lists stay aligned after trimming
+    }
+
+    [Fact]
+    public void Geodetic_ToEcefAndBack_RoundTripsVienna()
+    {
+        var ecef = Geodetic.ToEcef(48.2082, 16.3738, 250.5);
+        Assert.InRange(Math.Sqrt(ecef.X * ecef.X + ecef.Y * ecef.Y + ecef.Z * ecef.Z), 6.3e6, 6.5e6);
+
+        var geo = Geodetic.FromEcef(ecef);
+        Assert.Equal(48.2082, geo.LatitudeDeg, precision: 6);
+        Assert.Equal(16.3738, geo.LongitudeDeg, precision: 6);
+        Assert.Equal(250.5, geo.AltitudeM, precision: 2);
+    }
+
+    [Fact]
+    public void CanSatGroundStation_SetLocation_StoresGeodeticAndEcef()
+    {
+        var engine = new TelemetryEngine("127.0.0.1", "239.255.1.1", 5000, "test_loc.csv");
+        using var station = new global::CanSatGroundStation.CanSatGroundStation(engine);
+        station.SetLocation(48.2082, 16.3738, 250.5);
+
+        Assert.NotNull(station.Location);
+        Assert.Equal(48.2082, station.Location.Value.LatitudeDeg, precision: 6);
+        Assert.NotNull(station.LocationEcef);
+        var expected = Geodetic.ToEcef(48.2082, 16.3738, 250.5);
+        Assert.Equal(expected.X, station.LocationEcef.Value.X, precision: 3);
+    }
+
+    [Fact]
+    public void Geodetic_ToEnu_EastNorthUpOffsets()
+    {
+        var origin = new GeodeticPosition(48.2082, 16.3738, 250.5);
+        var east = Geodetic.ToEnu(new GeodeticPosition(48.2082, 16.3748, 250.5), origin);
+        var north = Geodetic.ToEnu(new GeodeticPosition(48.2092, 16.3738, 250.5), origin);
+        var up = Geodetic.ToEnu(new GeodeticPosition(48.2082, 16.3738, 260.5), origin);
+
+        Assert.True(east.East > 50);
+        Assert.InRange(east.North, -5, 5);
+        Assert.InRange(east.Up, -5, 5);
+
+        Assert.True(north.North > 50);
+        Assert.InRange(north.East, -5, 5);
+
+        Assert.Equal(10.0, up.Up, precision: 1);
+        Assert.InRange(up.East, -1, 1);
+        Assert.InRange(up.North, -1, 1);
+    }
+
+    [Fact]
+    public async Task CanSatGroundStation_Handle_ComputesRelativeEnu()
+    {
+        var csv = Path.Combine(Path.GetTempPath(), $"enu_{Guid.NewGuid()}.csv");
+        await File.WriteAllTextAsync(csv,
+            "20,123500,2,10,48.2092,16.3748,260.5,258.5,1011.8,23.1,44.2,0.10,0.02,9.80,1.0,-0.5,0.25,12.0,-13.0,14.0,125.5,-65,12\n");
+
+        var engine = new TelemetryEngine("127.0.0.1", "239.255.1.1", 5000, Path.GetTempFileName());
+        using var station = new global::CanSatGroundStation.CanSatGroundStation(engine);
+        station.SetLocation(48.2082, 16.3738, 250.5);
+
+        await station.ReplayFromCsvAsync(csv);
+
+        Assert.NotNull(station.LastCanSatEcef);
+        Assert.NotNull(station.LastRelativeEnu);
+        var expected = Geodetic.ToEnu(
+            new GeodeticPosition(48.2092, 16.3748, 260.5),
+            new GeodeticPosition(48.2082, 16.3738, 250.5));
+        Assert.Equal(expected.East, station.LastRelativeEnu.Value.East, precision: 3);
+        Assert.Equal(expected.North, station.LastRelativeEnu.Value.North, precision: 3);
+        Assert.Equal(expected.Up, station.LastRelativeEnu.Value.Up, precision: 3);
+        Assert.True(station.LastRelativeEnu.Value.East > 0);
+        Assert.True(station.LastRelativeEnu.Value.North > 0);
+        Assert.True(station.LastRelativeEnu.Value.Up > 0);
+    }
+
+    [Fact]
+    public void AntennaFollower_ComputeAzimuthDeg_NorthIsZero()
+    {
+        // Target directly North (positive North, zero East)
+        var north = new EnuPosition(0, 100, 0);
+        Assert.Equal(0.0, AntennaFollower.ComputeAzimuthDeg(north), precision: 6);
+
+        // Target directly East (positive East, zero North)
+        var east = new EnuPosition(100, 0, 0);
+        Assert.Equal(90.0, AntennaFollower.ComputeAzimuthDeg(east), precision: 6);
+
+        // Target directly South (negative North)
+        var south = new EnuPosition(0, -100, 0);
+        Assert.Equal(180.0, AntennaFollower.ComputeAzimuthDeg(south), precision: 6);
+
+        // Target directly West (negative East)
+        var west = new EnuPosition(-100, 0, 0);
+        Assert.Equal(270.0, AntennaFollower.ComputeAzimuthDeg(west), precision: 6);
+
+        // Target North-East (equal East and North)
+        var ne = new EnuPosition(100, 100, 0);
+        Assert.Equal(45.0, AntennaFollower.ComputeAzimuthDeg(ne), precision: 6);
+
+        // Target North-West
+        var nw = new EnuPosition(-100, 100, 0);
+        Assert.Equal(315.0, AntennaFollower.ComputeAzimuthDeg(nw), precision: 6);
+    }
+
+    [Fact]
+    public void AntennaFollower_ComputeElevationDeg_HorizonIsZero()
+    {
+        // Target at horizon (zero Up)
+        var horizon = new EnuPosition(100, 100, 0);
+        Assert.Equal(0.0, AntennaFollower.ComputeElevationDeg(horizon), precision: 6);
+
+        // Target at zenith (positive Up, zero horizontal distance)
+        var zenith = new EnuPosition(0, 0, 100);
+        Assert.Equal(90.0, AntennaFollower.ComputeElevationDeg(zenith), precision: 6);
+
+        // Target at nadir (negative Up)
+        var nadir = new EnuPosition(0, 0, -100);
+        Assert.Equal(-90.0, AntennaFollower.ComputeElevationDeg(nadir), precision: 6);
+
+        // Target 45° up (equal horizontal and vertical distance)
+        var up45 = new EnuPosition(100, 0, 100);
+        Assert.Equal(45.0, AntennaFollower.ComputeElevationDeg(up45), precision: 6);
+    }
+
+    [Fact]
+    public void AntennaFollower_ComputeAnglesDeg_ReturnsBoth()
+    {
+        var target = new EnuPosition(100, 100, 100);
+        var (az, el) = AntennaFollower.ComputeAnglesDeg(target);
+        Assert.Equal(45.0, az, precision: 6);
+        Assert.Equal(35.264389, el, precision: 4); // atan2(100, sqrt(20000)) ≈ 35.26°
+    }
+
+    [Fact]
+    public async Task CanSatGroundStation_Handle_ComputesAntennaAngles()
+    {
+        var csv = Path.Combine(Path.GetTempPath(), $"angles_{Guid.NewGuid()}.csv");
+        // CanSat at 48.2092, 16.3748, 260.5 relative to station at 48.2082, 16.3738, 250.5
+        // This puts it roughly North-East and Up
+        await File.WriteAllTextAsync(csv,
+            "20,123500,2,10,48.2092,16.3748,260.5,258.5,1011.8,23.1,44.2,0.10,0.02,9.80,1.0,-0.5,0.25,12.0,-13.0,14.0,125.5,-65,12\n");
+
+        var engine = new TelemetryEngine("127.0.0.1", "239.255.1.1", 5000, Path.GetTempFileName());
+        using var station = new global::CanSatGroundStation.CanSatGroundStation(engine);
+        station.SetLocation(48.2082, 16.3738, 250.5);
+
+        await station.ReplayFromCsvAsync(csv);
+
+        Assert.NotNull(station.LastAzimuthDeg);
+        Assert.NotNull(station.LastElevationDeg);
+
+        // Should be in NE quadrant (azimuth 0-90°) and positive elevation
+        Assert.InRange(station.LastAzimuthDeg.Value, 0, 90);
+        Assert.True(station.LastElevationDeg.Value > 0);
     }
 }
