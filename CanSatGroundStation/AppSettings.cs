@@ -16,6 +16,15 @@ public class AppSettings
     public double AccelStd { get; set; } = 0.001;
     public int StepsToPredict { get; set; } = 5;
 
+    /// <summary>Ground-station latitude in degrees (WGS84).</summary>
+    public double StationLatitude { get; set; }
+
+    /// <summary>Ground-station longitude in degrees (WGS84).</summary>
+    public double StationLongitude { get; set; }
+
+    /// <summary>Ground-station altitude in metres above the WGS84 ellipsoid.</summary>
+    public double StationAltitude { get; set; }
+
     /// <summary>Keys of the graphs pinned to the Graphs tab (see GraphKeys in the UI project).</summary>
     public List<string> PinnedGraphs { get; set; } = [];
 

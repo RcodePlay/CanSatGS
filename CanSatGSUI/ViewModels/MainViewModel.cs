@@ -101,6 +101,22 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial float Snr { get; set; }
     [ObservableProperty] public partial string SignalStatus { get; set; } = "No Signal";
 
+    // Antenna Pointing (relative to ground station)
+    [ObservableProperty] public partial double? AzimuthDeg { get; set; }
+    [ObservableProperty] public partial double? ElevationDeg { get; set; }
+
+    /// <summary>Last CanSat position relative to ground station in ENU metres (requires station location + GPS fix).</summary>
+    [ObservableProperty] public partial EnuPosition? LastRelativeEnu { get; set; }
+
+    /// <summary>East component of relative position (metres), or null if not available.</summary>
+    public double? RelativeEast => LastRelativeEnu?.East;
+
+    /// <summary>North component of relative position (metres), or null if not available.</summary>
+    public double? RelativeNorth => LastRelativeEnu?.North;
+
+    /// <summary>Up component of relative position (metres), or null if not available.</summary>
+    public double? RelativeUp => LastRelativeEnu?.Up;
+
     // Telemetry text overview & History
     [ObservableProperty] public partial string FormattedTelemetry { get; set; } = "Waiting for telemetry packets...";
     [ObservableProperty] public partial bool HasTrajectoryForecast { get; set; }
@@ -114,6 +130,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial double SettingMeasStd { get; set; } = 0.001;
     [ObservableProperty] public partial double SettingAccelStd { get; set; } = 0.001;
     [ObservableProperty] public partial int SettingStepsToPredict { get; set; } = 5;
+    [ObservableProperty] public partial double SettingStationLatitude { get; set; }
+    [ObservableProperty] public partial double SettingStationLongitude { get; set; }
+    [ObservableProperty] public partial double SettingStationAltitude { get; set; }
     [ObservableProperty] public partial string SettingsStatusMessage { get; set; } = string.Empty;
     [ObservableProperty] public partial bool SettingsSaved { get; private set; }
 
@@ -181,7 +200,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     [ObservableProperty] public partial bool IsRotationAlert { get; private set; }
     [ObservableProperty] public partial bool IsRadioAlert { get; private set; }
 
-    // The ten graphs (dashboard mini cards + Graphs tab)
+    // The twelve graphs (dashboard mini cards + Graphs tab)
     public GraphCardViewModel AltitudeGraph { get; private set; } = null!;
     public GraphCardViewModel TemperatureGraph { get; private set; } = null!;
     public GraphCardViewModel PressureGraph { get; private set; } = null!;
@@ -190,6 +209,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public GraphCardViewModel AngularVelocityGraph { get; private set; } = null!;
     public GraphCardViewModel MagneticFieldGraph { get; private set; } = null!;
     public GraphCardViewModel AzimuthGraph { get; private set; } = null!;
+    public GraphCardViewModel ElevationGraph { get; private set; } = null!;
     public GraphCardViewModel RssiGraph { get; private set; } = null!;
     public GraphCardViewModel SnrGraph { get; private set; } = null!;
     public IReadOnlyList<GraphCardViewModel> Graphs { get; private set; } = [];
@@ -251,6 +271,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         MagneticFieldY = -13.0f;
         MagneticFieldZ = 14.0f;
         Theta = 125.5f;
+        AzimuthDeg = 45.0;
+        ElevationDeg = 30.0;
         Rssi = -68f;
         Snr = 10f;
         SignalStatus = "-68 dBm (SNR: 10 dB)";
@@ -279,6 +301,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _healthTimer.Tick += (_, _) => UpdateLinkHealth(DateTime.UtcNow);
         _healthTimer.Start();
 
+        ApplyStationLocation();
         _groundStation.PacketReceived += OnPacketReceived;
         _groundStation.ForecastUpdated += OnForecastUpdated;
     }
@@ -303,6 +326,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         SettingMeasStd = s.MeasStd;
         SettingAccelStd = s.AccelStd;
         SettingStepsToPredict = s.StepsToPredict;
+        SettingStationLatitude = s.StationLatitude;
+        SettingStationLongitude = s.StationLongitude;
+        SettingStationAltitude = s.StationAltitude;
 
         SettingLinkLostSeconds = s.LinkLostSeconds;
         SettingFrozenSensorReadings = s.FrozenSensorReadings;
@@ -332,13 +358,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         AccelerationGraph = G(GraphKeys.Acceleration, "Acceleration");
         AngularVelocityGraph = G(GraphKeys.AngularVelocity, "Angular Velocity");
         MagneticFieldGraph = G(GraphKeys.MagneticField, "Magnetic Field");
-        AzimuthGraph = G(GraphKeys.Azimuth, "Azimuth (Theta)");
+        AzimuthGraph = G(GraphKeys.Azimuth, "Azimuth");
+        ElevationGraph = G(GraphKeys.Elevation, "Elevation");
         RssiGraph = G(GraphKeys.Rssi, "RSSI");
         SnrGraph = G(GraphKeys.Snr, "Signal-to-Noise Ratio");
         Graphs =
         [
             AltitudeGraph, TemperatureGraph, PressureGraph, HumidityGraph, AccelerationGraph,
-            AngularVelocityGraph, MagneticFieldGraph, AzimuthGraph, RssiGraph, SnrGraph
+            AngularVelocityGraph, MagneticFieldGraph, AzimuthGraph, ElevationGraph, RssiGraph, SnrGraph
         ];
         AlertLimits =
         [
@@ -467,6 +494,10 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             Settings.MeasStd = SettingMeasStd;
             Settings.AccelStd = SettingAccelStd;
             Settings.StepsToPredict = SettingStepsToPredict;
+            Settings.StationLatitude = SettingStationLatitude;
+            Settings.StationLongitude = SettingStationLongitude;
+            Settings.StationAltitude = SettingStationAltitude;
+            ApplyStationLocation();
 
             Settings.Save();
             SettingsSaved = true;
@@ -509,6 +540,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
                 Settings.LogFile, _logger);
             _groundStation = new CanSatGroundStation.CanSatGroundStation(engine, Settings.DeltaT, Settings.MeasStd,
                 Settings.AccelStd, _logger, Settings.StepsToPredict);
+            ApplyStationLocation();
             _groundStation.PacketReceived += OnPacketReceived;
             _groundStation.ForecastUpdated += OnForecastUpdated;
 
@@ -657,6 +689,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         Snr = packet.SNR;
         SignalStatus = $"{packet.RSSI:F0} dBm (SNR: {packet.SNR:F0} dB)";
 
+        // Antenna pointing angles from ground station
+        AzimuthDeg = _groundStation?.LastAzimuthDeg;
+        ElevationDeg = _groundStation?.LastElevationDeg;
+        LastRelativeEnu = _groundStation?.LastRelativeEnu;
+
         FormattedTelemetry = packet.ToString();
         LastPacketTimeString = DateTime.UtcNow.ToString("HH:mm:ss", inv);
         TotalPacketsReceived++;
@@ -670,7 +707,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         Lines.Insert(0, logEntry);
         if (Lines.Count > 500) Lines.RemoveAt(Lines.Count - 1);
 
-        History.Add(packet);
+        History.Add(packet, AzimuthDeg, ElevationDeg);
 
         _lastPacketUtc = DateTime.UtcNow;
         UpdateDataHealth(packet);
@@ -809,7 +846,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var age = Math.Max(0, (nowUtc - last).TotalSeconds);
+        var age = Math.Min(500, Math.Max(0, (nowUtc - last).TotalSeconds));
         var ageText = age.ToString("0.0", CultureInfo.InvariantCulture);
         LastPacketAgeText = ageText;
 
@@ -820,6 +857,11 @@ public partial class MainViewModel : ViewModelBase, IDisposable
             IsLinkLost = lost;
             RefreshAlertSummary();
         }
+    }
+
+    private void ApplyStationLocation()
+    {
+        _groundStation?.SetLocation(Settings.StationLatitude, Settings.StationLongitude, Settings.StationAltitude);
     }
 
     [RelayCommand]
@@ -835,12 +877,13 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         for (var i = 0; i < forecast.PredictedTrajectory.Count; i++)
         {
             var p = forecast.PredictedTrajectory[i];
+            var geo = Geodetic.FromEcef(p[0], p[1], p[2]);
             PredictedTrajectory.Add(new TrajectoryForecastItem(
                 Step: i + 1,
                 DeltaSeconds: (i + 1) * deltaT,
-                Latitude: p[0],
-                Longitude: p[1],
-                Altitude: p[2]
+                Latitude: geo.LatitudeDeg,
+                Longitude: geo.LongitudeDeg,
+                Altitude: geo.AltitudeM
             ));
         }
 

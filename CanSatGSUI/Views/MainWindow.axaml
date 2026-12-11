@@ -555,6 +555,26 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
+                            <Border Classes="panel" Classes.alert="{Binding IsPositionAlert}">
+                                <StackPanel>
+                                    <views:AntennaPointingView DataContext="{Binding}" Margin="0,0,0,16" />
+                                    <TextBlock Classes="title" Text="Relative Position (ENU)" Margin="0,0,0,8" />
+                                    <StackPanel Classes="rows">
+                                    <Border Classes="row"><Grid ColumnDefinitions="*, Auto, Auto, Auto">
+                                        <TextBlock Classes="k" Text="Relative East" />
+                                        <TextBlock Grid.Column="2" Classes="v" Text="{Binding RelativeEast, StringFormat='{}{0:F1}'}" /><TextBlock Grid.Column="3" Classes="u" Text="m" />
+                                    </Grid></Border>
+                                    <Border Classes="row"><Grid ColumnDefinitions="*, Auto, Auto, Auto">
+                                        <TextBlock Classes="k" Text="Relative North" />
+                                        <TextBlock Grid.Column="2" Classes="v" Text="{Binding RelativeNorth, StringFormat='{}{0:F1}'}" /><TextBlock Grid.Column="3" Classes="u" Text="m" />
+                                    </Grid></Border>
+                                    <Border Classes="row"><Grid ColumnDefinitions="*, Auto, Auto, Auto">
+                                        <TextBlock Classes="k" Text="Relative Up" />
+                                        <TextBlock Grid.Column="2" Classes="v" Text="{Binding RelativeUp, StringFormat='{}{0:F1}'}" /><TextBlock Grid.Column="3" Classes="u" Text="m" />
+                                    </Grid></Border>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="16" Margin="8,0,0,0">
                             <Border Classes="panel" Classes.alert="{Binding IsMotionAlert}">
@@ -609,7 +629,7 @@
                                         <TextBlock Grid.Column="2" Classes="v" Classes.alert="{Binding MagneticFieldLimit.IsTripped}" Text="{Binding MagneticFieldZ, StringFormat='{}{0:F2}'}" /><TextBlock Grid.Column="3" Classes="u" Text="µT" />
                                     </Grid></Border>
                                     <Border Classes="row"><Grid ColumnDefinitions="*, Auto, Auto, Auto">
-                                        <TextBlock Classes="k" Text="Azimuth (Theta)" />
+                                        <TextBlock Classes="k" Text="CanSat Heading (Theta)" />
                                         <TextBlock Grid.Column="2" Classes="v" Text="{Binding Theta, StringFormat='{}{0:F2}'}" /><TextBlock Grid.Column="3" Classes="u" Text="°" />
                                     </Grid></Border>
                                     </StackPanel>
@@ -728,7 +748,22 @@
                             <StackPanel>
                                 <TextBlock Classes="title" Text="Kalman Filter &amp; Trajectory Forecast Parameters" />
                                 <TextBlock Classes="desc"
-                                           Text="Configure Kalman state estimation. The initial position is dynamically initialized from the first valid GPS packet." />
+                                           Text="Configure Kalman state estimation. GPS is converted to ECEF metres before filtering. Set the ground-station Lat/Lon/Alt (WGS84). Measurement and acceleration standard deviations are in metres / m/s²." />
+
+                                    <Grid ColumnDefinitions="210, *" Margin="0,4">
+                                        <TextBlock Classes="k" Text="Station latitude (°)" />
+                                        <NumericUpDown Grid.Column="1" Value="{Binding SettingStationLatitude}" Minimum="-90" Maximum="90" Increment="0.0001" FormatString="0.00000" />
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="210, *" Margin="0,4">
+                                        <TextBlock Classes="k" Text="Station longitude (°)" />
+                                        <NumericUpDown Grid.Column="1" Value="{Binding SettingStationLongitude}" Minimum="-180" Maximum="180" Increment="0.0001" FormatString="0.00000" />
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="210, *" Margin="0,4">
+                                        <TextBlock Classes="k" Text="Station altitude (m)" />
+                                        <NumericUpDown Grid.Column="1" Value="{Binding SettingStationAltitude}" Minimum="-500" Maximum="20000" Increment="1" FormatString="0.0" />
+                                    </Grid>
 
                                     <Grid ColumnDefinitions="210, *" Margin="0,4">
                                         <TextBlock Classes="k" Text="Delta T (seconds)" />
@@ -737,12 +772,12 @@
 
                                     <Grid ColumnDefinitions="210, *" Margin="0,4">
                                         <TextBlock Classes="k" Text="Measurement Std Dev" />
-                                        <NumericUpDown Grid.Column="1" Value="{Binding SettingMeasStd}" Minimum="0.00001" Maximum="10" Increment="0.001" FormatString="0.0000" />
+                                        <NumericUpDown Grid.Column="1" Value="{Binding SettingMeasStd}" Minimum="0.00001" Maximum="1000" Increment="0.1" FormatString="0.0000" />
                                     </Grid>
 
                                     <Grid ColumnDefinitions="210, *" Margin="0,4">
                                         <TextBlock Classes="k" Text="Acceleration Std Dev" />
-                                        <NumericUpDown Grid.Column="1" Value="{Binding SettingAccelStd}" Minimum="0.00001" Maximum="10" Increment="0.001" FormatString="0.0000" />
+                                        <NumericUpDown Grid.Column="1" Value="{Binding SettingAccelStd}" Minimum="0.00001" Maximum="1000" Increment="0.1" FormatString="0.0000" />
                                     </Grid>
 
                                     <Grid ColumnDefinitions="210, *" Margin="0,4">

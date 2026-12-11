@@ -29,7 +29,8 @@ public sealed class TelemetryHistory
             AccelX, AccelY, AccelZ, AccelMagnitude,
             OmegaX, OmegaY, OmegaZ,
             MagX, MagY, MagZ, Theta,
-            Rssi, Snr
+            Rssi, Snr,
+            AzimuthDeg, ElevationDeg
         ];
     }
 
@@ -59,6 +60,10 @@ public sealed class TelemetryHistory
     public List<double> Rssi { get; } = [];
     public List<double> Snr { get; } = [];
 
+    // Antenna pointing
+    public List<double> AzimuthDeg { get; } = [];
+    public List<double> ElevationDeg { get; } = [];
+
     /// <summary>Number of stored points (same for every list).</summary>
     public int Count => Time.Count;
 
@@ -71,7 +76,7 @@ public sealed class TelemetryHistory
     /// <summary>Raised after points were added or removed.</summary>
     public event Action? Changed;
 
-    public void Add(ProcessedPacket p)
+    public void Add(ProcessedPacket p, double? azimuthDeg = null, double? elevationDeg = null)
     {
         Time.Add(p.TimeSinceStart);
 
@@ -100,6 +105,9 @@ public sealed class TelemetryHistory
 
         Rssi.Add(p.RSSI);
         Snr.Add(p.SNR);
+
+        AzimuthDeg.Add(azimuthDeg ?? double.NaN);
+        ElevationDeg.Add(elevationDeg ?? double.NaN);
 
         if (Count > _maxPoints)
         {

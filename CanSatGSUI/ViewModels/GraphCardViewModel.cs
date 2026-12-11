@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CanSatGSUI.ViewModels;
 
-/// <summary>Stable keys for the ten graphs. They are saved in settings.json, so don't rename them.</summary>
+/// <summary>Stable keys for the twelve graphs. They are saved in settings.json, so don't rename them.</summary>
 public static class GraphKeys
 {
     public const string Altitude = "Altitude";
@@ -15,6 +15,7 @@ public static class GraphKeys
     public const string AngularVelocity = "AngularVelocity";
     public const string MagneticField = "MagneticField";
     public const string Azimuth = "Azimuth";
+    public const string Elevation = "Elevation";
     public const string Rssi = "Rssi";
     public const string Snr = "Snr";
 }
