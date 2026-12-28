@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="300" d:DesignHeight="200"
+             x:Class="CanSatGSUI.Views.AntennaPointingView"
+             x:DataType="vm:MainViewModel"
+             xmlns:vm="using:CanSatGSUI.ViewModels">
+
+    <Grid ColumnDefinitions="*, 20, *" RowDefinitions="Auto, *">
+        <!-- Azimuth Compass -->
+        <Border Grid.Column="0" Grid.Row="0" Grid.RowSpan="2" Classes="panel" Margin="0,0,10,0">
+            <Grid RowDefinitions="Auto, *">
+                <TextBlock Classes="title" Text="Antenna Azimuth" Margin="0,0,0,8" HorizontalAlignment="Center" />
+                <Canvas x:Name="AzimuthCanvas" Grid.Row="1" Width="220" Height="220" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <!-- Compass rose background -->
+                    <Ellipse Width="220" Height="220" Stroke="{StaticResource Ct.LineBrush}" StrokeThickness="2" Fill="{StaticResource Ct.PanelBrush}" />
+                    
+                    <!-- Cardinal directions -->
+                    <TextBlock Canvas.Left="105" Canvas.Top="10" Text="N" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Ct.DataBrush}" />
+                    <TextBlock Canvas.Left="103" Canvas.Bottom="10" Text="S" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Ct.DataBrush}" />
+                    <TextBlock Canvas.Left="10" Canvas.Top="100" Text="W" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Ct.MutedBrush}" />
+                    <TextBlock Canvas.Right="10" Canvas.Top="100" Text="E" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Ct.MutedBrush}" />
+                    
+                    <!-- Intermediate directions -->
+                    <TextBlock Canvas.Left="160" Canvas.Top="16" Text="NE" FontSize="12" Foreground="{StaticResource Ct.MutedBrush}" />
+                    <TextBlock Canvas.Left="160" Canvas.Bottom="16" Text="SE" FontSize="12" Foreground="{StaticResource Ct.MutedBrush}" />
+                    <TextBlock Canvas.Left="16" Canvas.Bottom="16" Text="SW" FontSize="12" Foreground="{StaticResource Ct.MutedBrush}" />
+                    <TextBlock Canvas.Left="16" Canvas.Top="16" Text="NW" FontSize="12" Foreground="{StaticResource Ct.MutedBrush}" />
+                    
+                    <!-- Degree marks (30° intervals) - created in code-behind -->
+                    
+                    <!-- Antenna pointer (needle) -->
+                    <Path x:Name="AzimuthNeedle"
+                          Data="M110,110 L110,15 L115,30 L110,15 L105,30 Z"
+                          Fill="{StaticResource Ct.MissionRedBrush}"
+                          Stroke="{StaticResource Ct.TextBrush}" StrokeThickness="1.5"
+                          RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <RotateTransform Angle="0" CenterX="110" CenterY="110" />
+                        </Path.RenderTransform>
+                    </Path>
+                    
+                    <!-- Center dot -->
+                    <Ellipse Width="12" Height="12" Fill="{StaticResource Ct.DataBrush}" Stroke="{StaticResource Ct.TextBrush}" StrokeThickness="2"
+                             Canvas.Left="104" Canvas.Top="104" />
+                    
+                    <!-- Azimuth value display -->
+                    <Border Canvas.Left="60" Canvas.Bottom="10" Width="100" Height="30"
+                            Background="{StaticResource Ct.PanelBrush}" CornerRadius="15" BorderBrush="{StaticResource Ct.LineBrush}" BorderThickness="1">
+                        <TextBlock x:Name="AzimuthValueText"
+                                   Text="{Binding AzimuthDeg, StringFormat='{}{0:F1}°', FallbackValue='—'}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   FontSize="16" FontWeight="Bold" FontFamily="{StaticResource Ct.MonoFont}"
+                                   Foreground="{StaticResource Ct.DataBrush}" />
+                    </Border>
+                </Canvas>
+            </Grid>
+        </Border>
+        
+        <!-- Elevation Vertical Scale -->
+        <Border Grid.Column="2" Grid.Row="0" Grid.RowSpan="2" Classes="panel" Margin="10,0,0,0">
+            <Grid RowDefinitions="Auto, *">
+                <TextBlock Classes="title" Text="Antenna Elevation" Margin="0,0,0,8" HorizontalAlignment="Center" />
+                <Canvas x:Name="ElevationCanvas" Grid.Row="1" Width="100" Height="300" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <!-- Vertical track -->
+                    <Rectangle Canvas.Left="45" Canvas.Top="20" Width="10" Height="260"
+                               Fill="{StaticResource Ct.LineBrush}" RadiusX="5" RadiusY="5" />
+                    
+                    <!-- Elevation marks (30° intervals) - created in code-behind -->
+                    
+                    <!-- Elevation indicator (dot on track) -->
+                    <Ellipse x:Name="ElevationDot"
+                             Width="24" Height="24"
+                             Fill="{StaticResource Ct.MissionRedBrush}"
+                             Stroke="{StaticResource Ct.TextBrush}" StrokeThickness="2"
+                             Canvas.Left="36"
+                             Canvas.Top="150">
+                        <Ellipse.RenderTransform>
+                            <TranslateTransform X="0" Y="0" />
+                        </Ellipse.RenderTransform>
+                    </Ellipse>
+                    
+                    <!-- Elevation value display -->
+                    <Border Canvas.Left="10" Canvas.Bottom="10" Width="80" Height="28"
+                            Background="{StaticResource Ct.PanelBrush}" CornerRadius="14" BorderBrush="{StaticResource Ct.LineBrush}" BorderThickness="1">
+                        <TextBlock x:Name="ElevationValueText"
+                                   Text="{Binding ElevationDeg, StringFormat='{}{0:F1}°', FallbackValue='—'}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   FontSize="14" FontWeight="Bold" FontFamily="{StaticResource Ct.MonoFont}"
+                                   Foreground="{StaticResource Ct.DataBrush}" />
+                    </Border>
+                    
+                    <!-- Horizon line indicator -->
+                    <Line StartPoint="40,150" EndPoint="60,150"
+                          Stroke="{StaticResource Ct.PositiveBrush}" StrokeThickness="2" StrokeDashArray="4,2" />
+                    <TextBlock Canvas.Left="65" Canvas.Top="142" Text="Horizon" FontSize="10" Foreground="{StaticResource Ct.PositiveBrush}" />
+                    
+                    <!-- Zenith / Nadir labels -->
+                    <TextBlock Canvas.Left="5" Canvas.Top="15" Text="Zenith (+90°)" FontSize="10" Foreground="{StaticResource Ct.MutedBrush}" />
+                    <TextBlock Canvas.Left="5" Canvas.Bottom="15" Text="Nadir (-90°)" FontSize="10" Foreground="{StaticResource Ct.MutedBrush}" />
+                </Canvas>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
